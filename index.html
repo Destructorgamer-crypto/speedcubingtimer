@@ -154,13 +154,13 @@ $('#file').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].tex
 if(Array.isArray(j.sessions))for(const s of j.sessions)add.push({...mkS(String(s.name),PZ.includes(s.pz)?s.pz:'3x3'),solves:s.solves.map(clean)});
 else for(const k in j)if(/^session\d+$/.test(k)){const a=typeof j[k]==='string'?JSON.parse(j[k]):j[k];if(a.length)add.push({...mkS('csTimer '+k.slice(7),S().pz),solves:a.map(([t,s,c,d])=>clean({p:t[0],t:t[1],s,c,d:d*1000}))})}
 if(!add.length)throw 0;D.sessions.push(...add);const prev=set;for(const k of['oll','pll']){use(k);for(const[n,r]of Object.entries(j[k]||{}))if(ALGS[n-1])O[n]={s:[0,1,2].includes(r.s)?r.s:0,t:(r.t||[]).map(Number),alg:apply3(String(r.alg||''))?String(r.alg||''):''}}use(prev);swap(D.sessions.length-add.length)}catch(x){alert('Import failed: not a valid backup file.')}e.target.value=''};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),r=e.target.closest('#list tr');if(b){b.blur();A[b.dataset.a]()}else if(r){sel=S().solves[r.dataset.i];list()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),r=e.target.closest('#list tr');if(b){b.blur();A[b.dataset.a](b)}else if(r){sel=S().solves[r.dataset.i];list()}});
 let lastEsc=-1e9;const escHint=()=>{lastEsc=now();$('#msg').textContent='Press Esc again to exit fullscreen'};
 function player(){const f=$('#sp');if(!/^\w+\/[A-Za-z0-9]+$/.test(C.music))return;const u='https://open.spotify.com/embed/'+C.music;if(f.getAttribute('src')!==u)f.src=u;f.hidden=false}
 addEventListener('blur',()=>setTimeout(()=>{const a=document.activeElement;if(a?.id==='sp'){a.blur();focus()}},300));
 const busy=()=>$('#res').open||!$('#learn').hidden||$('#dlg').open||$('#ask').open||/INPUT|SELECT/.test(document.activeElement.tagName);
 addEventListener('keydown',e=>{if(st==='run'){e.preventDefault();if(!e.repeat){if(e.key==='Escape'&&!comp)reset();else down()}return}if(busy()||e.ctrlKey||e.metaKey||e.altKey)return;
-if(e.code==='Space'){e.preventDefault();if(!e.repeat)down();return}if(e.repeat||comp)return;
+if(e.code==='Space'){e.preventDefault();if(!e.repeat)down();return}if(comp&&e.key==='Escape'&&st!=='stopped'){if(!comp.done)reset();return}if(e.repeat||comp)return;
 if(e.key==='Escape'){reset();if(document.body.classList.contains('focus')){if(now()-lastEsc<2000)A.full();else escHint()}return}if(st!=='idle')return;
 const k={d:'dnf','+':'p2',Delete:'rm',Enter:'add',ArrowLeft:'prev',ArrowRight:'next',f:'full',s:'next'}[e.key.length>1?e.key:e.key.toLowerCase()];
 if(k){e.preventDefault();k==='next'&&e.key==='s'?next(true):A[k]()}else if(e.key.toLowerCase()==='t'){const t=Object.keys(TH);C.theme=t[(t.indexOf(C.theme)+1)%t.length];apply();save()}});
@@ -260,18 +260,17 @@ const resultOf=(pz,t)=>pz.includes('BLD')?Math.min(...t.map(val)):avg(t);/* avg 
 const meanOf=(pz,t)=>t.length===3&&!pz.includes('BLD')?t.reduce((a,s)=>a+val(s),0)/3:resultOf(pz,t);
 const R$=$('#res'),show=x=>{R$.innerHTML=x;R$.showModal()};
 function compStat(){$('#cstat').textContent=`WCA ${comp.pz} · ${comp.f.name} · solve ${Math.min(comp.t.length+1,comp.f.n)} of ${comp.f.n}`}
-A.wca=()=>{reset();const pz=S().pz,old=(D.comps||[]).filter(c=>c.pz===pz).slice(-5).reverse();
-show(`<h2>WCA competition · ${esc(pz)}</h2><p>${fmtOf(pz).name}. ${pz.includes('BLD')?'No inspection.':'15 s inspection, +2 after 15 s, DNF after 17 s.'} No retries or edits. These solves are kept apart from your session.</p>${old.length?'<p><b>Previous rounds</b><br>'+old.map(c=>new Date(c.d).toLocaleDateString('en')+' · '+(c.r==='DNF'?'DNF':rf(c.r))+' (best '+(c.best==null?'DNF':fmt(c.best))+')').join('<br>')+'</p>':''}<div class="row"><button data-a="begin">Start round</button><button data-a="shut">Cancel</button></div>`)};
+A.wca=()=>{reset();const pz=S().pz,old=(D.comps||[]).filter(c=>c.pz===pz).reverse();
+show(`<h2>WCA competition · ${esc(pz)}</h2><p>${fmtOf(pz).name}. ${pz.includes('BLD')?'No inspection.':'15 s inspection, +2 after 15 s, DNF after 17 s.'} Esc cancels the inspection. No retries or edits. These solves are kept apart from your session.</p>${old.length?'<p><b>Previous rounds</b></p><table>'+old.map(c=>`<tr><td>${new Date(c.d).toLocaleDateString('en')}</td><td>${c.r==='DNF'?'DNF':rf(c.r)}</td><td>best ${c.best==null?'DNF':fmt(c.best)}</td><td><button data-a="delr" data-d="${+c.d}" aria-label="Delete this round">Delete</button></td></tr>`).join('')+'</table>':''}<div class="row"><button data-a="begin">Start round</button><button data-a="shut">Cancel</button></div>`)};
+A.delr=async b=>{const d=+b.dataset.d;if(await ask('Delete this round?')===null)return;D.comps=D.comps.filter(c=>c.d!==d);save();R$.close();A.wca()};
 A.shut=()=>R$.close();
-A.begin=()=>{R$.close();const v=S().solves.map(val).filter(isFinite).slice(-12);comp={pz:S().pz,f:fmtOf(S().pz),t:[],base:v.length>=5?v.reduce((a,b)=>a+b)/v.length:0};document.body.classList.add('comp');reset();next(true);compStat()};
+A.begin=()=>{R$.close();comp={pz:S().pz,f:fmtOf(S().pz),t:[]};document.body.classList.add('comp');reset();next(true);compStat()};
 function endComp(){comp=null;document.body.classList.remove('comp');reset();next(true)}
 A.quit=async()=>{if(await ask('Quit this round? It will not be saved.')!==null)endComp()};
 function compSolve(s){comp.t.push(s);$('#time').textContent=one(s);next(true);if(comp.t.length<comp.f.n)return compStat();comp.done=true;setTimeout(finish,900)}
-function finish(){if(!comp?.done)return;const{pz,f,t,base}=comp,r=meanOf(pz,t),best=Math.min(...t.map(val)),level=base||(isFinite(r)?r:isFinite(best)?best:30000);
-const bots=['Alex','Marta','Kenji','Lucas','Sofia','Noah','Priya'].map(name=>{const lv=level*(.82+Math.random()*.36),x=Array.from({length:f.n},()=>({t:lv*(.9+Math.random()*.2),p:Math.random()<.03?-1:0}));return{name,r:meanOf(pz,x),best:Math.min(...x.map(val))}});
-const rank=[...bots,{name:'You',r,best}].sort((a,b)=>(a.r===b.r?0:a.r<b.r?-1:1)||(a.best===b.best?0:a.best<b.best?-1:1));
+function finish(){if(!comp?.done)return;const{pz,f,t}=comp,r=meanOf(pz,t),best=Math.min(...t.map(val));
 (D.comps??=[]).push({pz,d:Date.now(),t,r:isFinite(r)?r:null,best:isFinite(best)?best:null});if(!isFinite(r))D.comps.at(-1).r='DNF';save();
 const sorted=t.map(val).sort((a,b)=>a-b),drop=new Set();if(f.n===5){drop.add(t.findIndex(s=>val(s)===sorted[0]));drop.add(t.findLastIndex(s=>val(s)===sorted[4]))}
-endComp();show(`<h2>${f.name}: ${rf(r)}</h2><p>${t.map((s,i)=>drop.has(i)?'('+one(s)+')':one(s)).join('  ·  ')}</p><table><tr><th>#</th><th>Competitor</th><th>Result</th><th>Best</th></tr>${rank.map((c,i)=>`<tr class="${c.name==='You'?'sel':''}"><td>${i+1}</td><td>${c.name}</td><td>${rf(c.r)}</td><td>${fmt(c.best)}</td></tr>`).join('')}</table><p>Rivals are simulated, around your level.</p><div class="row"><button data-a="begin">New round</button><button data-a="shut">Close</button></div>`)}
+endComp();show(`<h2>${f.name}: ${rf(r)}</h2><p>${t.map((s,i)=>drop.has(i)?'('+one(s)+')':one(s)).join('  ·  ')}</p><p>Best single: ${fmt(best)}</p><div class="row"><button data-a="begin">New round</button><button data-a="shut">Close</button></div>`)}
 </script>
 </body></html>
