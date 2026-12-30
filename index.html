@@ -290,7 +290,7 @@ endComp();show(`<h2>${f.name}: ${rf(r)}</h2><p>${t.map((s,i)=>drop.has(i)?'('+on
 </script>
 <script>
 (()=>{const P=$('#sc'),cube=$('#sc3').firstChild,msg=t=>$('#scmsg').textContent=t;
-let conn=null,st=cube3(),rx=-28,ry=-32,q=null,q0=null,moves=[],sync,watch,got=false,name='';
+let conn=null,st=cube3(),rx=-28,ry=-32,q=null,q0=null,moves=[],sync,watch,got=false,name='',used='';
 const all=[];for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1])all.push([x,y,z]);
 cube.innerHTML=all.map(c=>`<div class="cb" style="transform:${place(c)}">`+SIDES.map(s=>`<i style="transform:${s[3]} translateZ(25px)"></i>`).join('')+'</div>').join('');
 function paintCube(){all.forEach((c,n)=>SIDES.forEach((s,j)=>{const t=at(st,c.map((v,k)=>2*v+s[k]));cube.children[n].children[j].style.background=t?C['c'+t.k]:'#000'}))}
@@ -298,15 +298,18 @@ function look(){let g='';if(q&&q0){/* rotation since "Reset view": conj(q0)*q */
 const a={x:-q0.x,y:-q0.y,z:-q0.z,w:q0.w},r={w:a.w*q.w-a.x*q.x-a.y*q.y-a.z*q.z,x:a.w*q.x+a.x*q.w+a.y*q.z-a.z*q.y,y:a.w*q.y-a.x*q.z+a.y*q.w+a.z*q.x,z:a.w*q.z+a.x*q.y-a.y*q.x+a.z*q.w};
 const s=Math.hypot(r.x,r.y,r.z);if(s>1e-4)g=` rotate3d(${-r.x/s},${r.y/s},${-r.z/s},${2*Math.atan2(s,r.w)}rad)`}
 cube.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`+g}
-function handle(e){got=true;
+const valid=f=>typeof f==='string'&&f.length===54&&[...'URFDLB'].every(c=>f.split(c).length===10);
+function wrongMac(){clearTimeout(watch);delete D.mac?.[name];save();msg('Wrong MAC address'+(used?' ('+used+')':'')+'. It has been forgotten: press Connect and enter the correct one.');used=''}
+async function drop(){const c=conn;conn=null;layout(false);$('#scbtn').textContent='Connect';$('#scbat').textContent='';wrongMac();try{await c?.disconnect()}catch(e){}}
+function handle(e){if(conn&&!got){if(e.type==='DISCONNECT'){conn=null;return drop()}if(e.type!=='FACELETS'||!valid(e.facelets))return;got=true;clearTimeout(watch);msg('Connected to '+conn.deviceName);layout(true)}
 if(e.type==='MOVE'){const x=info(e.move);if(!x)return;turnState(st,x);moves=[...moves,e.move].slice(-12);$('#scmoves').textContent=moves.join(' ');paintCube();clearTimeout(sync);sync=setTimeout(()=>conn?.sendCubeCommand({type:'REQUEST_FACELETS'}),600)}
 else if(e.type==='FACELETS'){st=cube3();[...e.facelets].forEach((k,i)=>st[i].k=k);paintCube()}
 else if(e.type==='GYRO'){const v=e.quaternion;q={x:v.x,y:v.z,z:-v.y,w:v.w};q0??=q;look()}
 else if(e.type==='BATTERY')$('#scbat').textContent='Battery '+e.batteryLevel+'%';
 else if(e.type==='DISCONNECT'){conn=null;layout(false);$('#scbtn').textContent='Connect';msg('Cube disconnected.')}}
 const MAC=/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i;
-async function mac(dev,last){name=dev.name;D.mac??={};if(D.mac[name])return D.mac[name];if(!last&&dev.watchAdvertisements)return null;
-const v=await ask('Cube MAC address (AA:BB:CC:DD:EE:FF). See chrome://bluetooth-internals','');if(!v||!MAC.test(v))return null;D.mac[name]=v.toUpperCase();save();return D.mac[name]}
+async function mac(dev,last){name=dev.name;D.mac??={};if(D.mac[name])return used=D.mac[name];if(!last&&dev.watchAdvertisements)return null;
+const v=await ask('Cube MAC address (AA:BB:CC:DD:EE:FF). See chrome://bluetooth-internals','');if(!v||!MAC.test(v))return null;used=D.mac[name]=v.toUpperCase();save();return used}
 const B=document.body;
 function layout(on){B.classList.toggle('smart',on);(on?$('#stage'):B).append(P);if(on)P.hidden=false;B.classList.toggle('swap',on&&!!C.swap)}
 for(const ev of['pointerdown','pointerup'])P.addEventListener(ev,e=>e.stopPropagation());
@@ -318,9 +321,9 @@ A.scsolved=async()=>{st=cube3();paintCube();try{await conn?.sendCubeCommand({typ
 A.scconnect=async()=>{if(conn){await conn.disconnect();return handle({type:'DISCONNECT'})}
 if(!navigator.bluetooth)return msg('This browser has no Web Bluetooth. Use Chrome or Edge.');
 msg('Turn a face to wake the cube, then pick it in the list.');
-try{conn=await connectGanCube(mac);got=false;q=q0=null;conn.events$.subscribe(handle);$('#scbtn').textContent='Disconnect';msg('Connected to '+conn.deviceName);layout(true);
+try{conn=await connectGanCube(mac);got=false;q=q0=null;used=used||'';conn.events$.subscribe(handle);$('#scbtn').textContent='Disconnect';msg('Checking the cube data…');
 for(const type of['REQUEST_HARDWARE','REQUEST_FACELETS','REQUEST_BATTERY'])await conn.sendCubeCommand({type});
-clearTimeout(watch);watch=setTimeout(()=>{if(!got)msg('No data from the cube. The MAC address may be wrong: press Forget MAC and reconnect.')},5000)}
+clearTimeout(watch);watch=setTimeout(()=>{if(!got&&conn)drop()},5000)}
 catch(e){msg('Could not connect: '+e.message)}};
 let drag=null;const box=$('#sc3');box.onpointerdown=e=>{box.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]};
 box.onpointermove=e=>{if(!drag)return;ry+=(e.clientX-drag[0])/2;rx-=(e.clientY-drag[1])/2;drag=[e.clientX,e.clientY];look()};box.onpointerup=box.onpointercancel=()=>drag=null;
