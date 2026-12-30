@@ -38,6 +38,7 @@ dialog{background:var(--pan);color:var(--tx);border:1px solid var(--ln);border-r
 .smart #time{font-size:calc(min(5.5vw,80px)*var(--fs))}.smart.swap #time{font-size:calc(min(9vw,130px)*var(--fs))}.smart #lcd{font-size:calc(min(5vw,75px)*var(--fs))}.smart #lamps{gap:30px}
 .smart #sc [data-a=smart],#scswap{display:none}.smart #scswap{display:inline-block}.run #sc .row,.clean #sc .row,.run #sc p,.clean #sc p{visibility:hidden}
 @media(max-width:600px){.smart #stage,.smart.swap #stage{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "cube" "time" "scr" "act"}.smart #sc3{height:260px}.smart #sc3>div{scale:1}.smart #time{font-size:calc(17vw*var(--fs))}}
+#sc3 .cb i{width:49.4px;height:49.4px;left:-24.7px;top:-24.7px;border:.5px solid rgba(0,0,0,.35);border-radius:10px;box-shadow:inset 0 0 7px rgba(0,0,0,.28),inset 2px 2px 3px rgba(255,255,255,.45)}#sc3 .cb i.in{box-shadow:none;border:0;border-radius:4px}#sc3 .cb i.cap::after{content:"";position:absolute;inset:11px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.18),inset 1px 1px 3px rgba(255,255,255,.6)}
 </style></head><body>
 <header><select id="ses" aria-label="Session"></select><button data-a="new">New session</button><button data-a="ren">Rename</button><button data-a="del">Delete session</button><select id="pz" aria-label="Puzzle"></select><button data-a="full">Fullscreen</button><button data-a="learn">Learn cases</button><button data-a="notation">Notation</button><button data-a="wca">WCA mode</button><button data-a="smart">SmartCube</button><button data-a="music">Music</button><button data-a="cfg">Settings</button></header>
 <main><section id="stage"><div id="cbar"><b id="cstat"></b> <button data-a="quit">Quit round</button></div><button id="tab" data-a="panel" aria-label="Show or hide side panel"></button><button data-a="full" id="ex">Exit fullscreen</button><div><div id="scr"></div><svg id="net" role="img" aria-label="Scrambled cube net"></svg><div class="row extra"><button data-a="prev">Previous</button><button data-a="next">Next</button><button data-a="copy">Copy</button></div></div>
@@ -131,6 +132,7 @@ else if(st==='stopped')st='idle'}
 function stop(t){$('#phase').textContent='';cancelAnimationFrame(raf);st='stopped';cls('');const names=phases(),s={t:Math.floor(t),p:pen,s:hist[hi],d:Date.now(),c:''};
 if(names.length>1&&splits.length===names.length-1){s.sp=[...splits,t].map((x,i,a)=>Math.floor(x-(a[i-1]||0)));s.ph=names.join()}
 if(comp)return compSolve(s);const v=S().solves.map(val),pb=v.length&&val(s)<v.reduce((x,y)=>Math.min(x,y));S().solves.push(s);sel=null;$('#time').textContent=one(s);$('#msg').textContent='';beep(pb?1200:600);next();changed();if(s.sp)$('#msg').textContent=names.map((n,i)=>n+' '+fmt(s.sp[i])).join(' · ');if(pb)$('#pb').textContent='New PB! '+one(s)}
+function autoStop(){if(st==='run'&&/^3x3/.test(S().pz)){stop(now()-t0);st='idle'}}
 function reset(){$('#phase').textContent='';$('#pb').textContent='';clearTimeout(holdT);cancelAnimationFrame(raf);st='idle';i0=0;cls('');$('#time').textContent=fmt(0);$('#msg').textContent=''}
 /* Acciones */
 function parseT(x){const m=/^(?:(\d+):)?(\d+(?:[.,]\d+)?)$/.exec((x||'').trim());return m?Math.round(((+m[1]||0)*60+ +m[2].replace(',','.'))*1000):0}
@@ -293,7 +295,8 @@ endComp();show(`<h2>${f.name}: ${rf(r)}</h2><p>${t.map((s,i)=>drop.has(i)?'('+on
 let conn=null,st=cube3(),rx=-28,ry=-32,q=null,q0=null,moves=[],sync,watch,got=false,name='',used='';
 const all=[];for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1])all.push([x,y,z]);
 cube.innerHTML=all.map(c=>`<div class="cb" style="transform:${place(c)}">`+SIDES.map(s=>`<i style="transform:${s[3]} translateZ(25px)"></i>`).join('')+'</div>').join('');
-function paintCube(){all.forEach((c,n)=>SIDES.forEach((s,j)=>{const t=at(st,c.map((v,k)=>2*v+s[k]));cube.children[n].children[j].style.background=t?C['c'+t.k]:'#000'}))}
+const GAN={U:'#f7f8f5',R:'#f0262f',F:'#16c65a',D:'#ffe51f',L:'#ff8a14',B:'#1267e8'};
+function paintCube(){all.forEach((c,n)=>SIDES.forEach((s,j)=>{const t=at(st,c.map((v,k)=>2*v+s[k]));const el=cube.children[n].children[j];el.style.backgroundColor=t?GAN[t.k]:'#16181c';el.className=t?(c.filter(v=>v).length===1?'cap':''):'in'}))}
 function look(){let g='';if(q&&q0){/* rotation since "Reset view": conj(q0)*q */
 const a={x:-q0.x,y:-q0.y,z:-q0.z,w:q0.w},r={w:a.w*q.w-a.x*q.x-a.y*q.y-a.z*q.z,x:a.w*q.x+a.x*q.w+a.y*q.z-a.z*q.y,y:a.w*q.y-a.x*q.z+a.y*q.w+a.z*q.x,z:a.w*q.z+a.x*q.y-a.y*q.x+a.z*q.w};
 const s=Math.hypot(r.x,r.y,r.z);if(s>1e-4)g=` rotate3d(${-r.x/s},${r.y/s},${-r.z/s},${2*Math.atan2(s,r.w)}rad)`}
@@ -301,9 +304,10 @@ cube.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`+g}
 const valid=f=>typeof f==='string'&&f.length===54&&[...'URFDLB'].every(c=>f.split(c).length===10);
 function wrongMac(){clearTimeout(watch);delete D.mac?.[name];save();msg('Wrong MAC address'+(used?' ('+used+')':'')+'. It has been forgotten: press Connect and enter the correct one.');used=''}
 async function drop(){const c=conn;conn=null;layout(false);$('#scbtn').textContent='Connect';$('#scbat').textContent='';wrongMac();try{await c?.disconnect()}catch(e){}}
+const solved=()=>Object.values(FC).every(([N])=>new Set(st.filter(s=>dot(s.p,N)===3).map(s=>s.k)).size===1),check=()=>{if(solved())autoStop()};
 function handle(e){if(conn&&!got){if(e.type==='DISCONNECT'){conn=null;return drop()}if(e.type!=='FACELETS'||!valid(e.facelets))return;got=true;clearTimeout(watch);msg('Connected to '+conn.deviceName);layout(true)}
-if(e.type==='MOVE'){const x=info(e.move);if(!x)return;turnState(st,x);moves=[...moves,e.move].slice(-12);$('#scmoves').textContent=moves.join(' ');paintCube();clearTimeout(sync);sync=setTimeout(()=>conn?.sendCubeCommand({type:'REQUEST_FACELETS'}),600)}
-else if(e.type==='FACELETS'){st=cube3();[...e.facelets].forEach((k,i)=>st[i].k=k);paintCube()}
+if(e.type==='MOVE'){const x=info(e.move);if(!x)return;turnState(st,x);moves=[...moves,e.move].slice(-12);$('#scmoves').textContent=moves.join(' ');paintCube();check();clearTimeout(sync);sync=setTimeout(()=>conn?.sendCubeCommand({type:'REQUEST_FACELETS'}),600)}
+else if(e.type==='FACELETS'){st=cube3();[...e.facelets].forEach((k,i)=>st[i].k=k);paintCube();check()}
 else if(e.type==='GYRO'){const v=e.quaternion;q={x:v.x,y:v.z,z:-v.y,w:v.w};q0??=q;look()}
 else if(e.type==='BATTERY')$('#scbat').textContent='Battery '+e.batteryLevel+'%';
 else if(e.type==='DISCONNECT'){conn=null;layout(false);$('#scbtn').textContent='Connect';msg('Cube disconnected.')}}
