@@ -213,12 +213,12 @@ const ST=['New','Learning','Known'],L=$('#learn');let view='list',lc=1,flt='All'
 const pool=()=>ALGS.map((_,i)=>i+1).filter(n=>flt==='All'||(ST.includes(flt)?ST[rec(n).s]===flt:group(n)===flt));
 /* 3D player */
 const SIDES=[[0,0,1,''],[0,0,-1,'rotateY(180deg)'],[1,0,0,'rotateY(90deg)'],[-1,0,0,'rotateY(-90deg)'],[0,1,0,'rotateX(90deg)'],[0,-1,0,'rotateX(-90deg)']];
-const hue=k=>set==='oll'&&view!=='nota'?(k==='U'?C.cD:'#3a3f47'):{U:C.cD,D:C.cU,F:C.cF,R:C.cL,L:C.cR,B:C.cB}[k];
+const hue=k=>view==='nota'?C['c'+k]:set==='oll'?(k==='U'?C.cD:'#3a3f47'):{U:C.cD,D:C.cU,F:C.cF,R:C.cL,L:C.cR,B:C.cB}[k];
 function player3d(moves=toks(algOf(lc)),state=apply3(inv(from(lc)))){const cubies=[];for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1])cubies.push([x,y,z]);
 const box=$('#c3'),cube=box.firstChild;cube.innerHTML=cubies.map(()=>'<div class="cb">'+SIDES.map(s=>`<i style="transform:${s[3]} translateZ(25px)"></i>`).join('')+'</div>').join('');
 V={moves,i:0,st:state,rx:-32,ry:-35,raf:0,playing:false};
 const look=()=>cube.style.transform=`rotateX(${V.rx}deg) rotateY(${V.ry}deg)`;look();paint();
-box.onpointerdown=e=>{box.setPointerCapture(e.pointerId);let px=e.clientX,py=e.clientY;box.onpointermove=m=>{V.ry+=(m.clientX-px)/2;V.rx=Math.max(-89,Math.min(89,V.rx-(m.clientY-py)/2));px=m.clientX;py=m.clientY;look()}};
+box.onpointerdown=e=>{box.setPointerCapture(e.pointerId);let px=e.clientX,py=e.clientY;box.onpointermove=m=>{V.ry+=(Math.cos(V.rx*Math.PI/180)<0?-1:1)*(m.clientX-px)/2;V.rx-=(m.clientY-py)/2;px=m.clientX;py=m.clientY;look()}};
 box.onpointerup=box.onpointercancel=()=>box.onpointermove=null}
 const place=(c,pre='')=>`${pre}translate3d(${c[0]*50}px,${-c[1]*50}px,${c[2]*50}px)`;
 function paint(){let n=0;for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1]){const el=$('#c3').firstChild.children[n++],c=[x,y,z];el.style.transform=place(c);SIDES.forEach((s,j)=>{const t=at(V.st,c.map((v,k)=>2*v+s[k]));el.children[j].style.background=t?hue(t.k):'#000'})}
@@ -232,8 +232,8 @@ const run=()=>{if(V?.playing)step(1,()=>setTimeout(run,90))};
 const halt=()=>{if(V){V.playing=false;cancelAnimationFrame(V.raf);V=null}};
 const NOTE={R:'Right face',L:'Left face',U:'Top face',D:'Bottom face',F:'Front face',B:'Back face',r:'Right face + middle layer',l:'Left face + middle layer',u:'Top face + middle layer',d:'Bottom face + middle layer',f:'Front face + middle layer',b:'Back face + middle layer',M:'Middle layer between L and R, turns like L',E:'Middle layer between U and D, turns like D',S:'Middle layer between F and B, turns like F',x:'Whole cube, same direction as R',y:'Whole cube, same direction as U',z:'Whole cube, same direction as F'};
 let mod='';
-function demo(k){player3d([k+mod],cube3());if('Ll'.includes(k))V.ry=35;if('Dd'.includes(k))V.rx=28;if('Bb'.includes(k))V.ry=-130;$('#c3').firstChild.style.transform=`rotateX(${V.rx}deg) rotateY(${V.ry}deg)`;$('#desc').textContent=k+mod+': '+NOTE[k]+(mod==="'"?', counter-clockwise':mod?', half turn (180°)':k in {M:1,E:1,S:1,x:1,y:1,z:1}?'':', clockwise');setTimeout(()=>step(1),250)}
-function notation(){L.innerHTML=`<div class="row"><button data-l="close">Close</button></div><h2>Notation</h2><p>Tap a letter to see the move. Drag the cube to rotate it. Clockwise means looking straight at that face.</p><div id="c3"><div></div></div><p class="alg" id="mv"></p><p id="desc" aria-live="polite"></p><div class="row">${[['','Normal'],["'","' (reverse)"],['2','2 (twice)']].map(([v,t])=>`<button data-l="mod" data-v="${v}" class="${mod===v?'on':''}">${t}</button>`).join('')}</div><div class="keys">${Object.entries(NOTE).map(([k,t])=>`<button data-l="key" data-k="${k}"><b>${k}</b> ${t}</button>`).join('')}</div>`;player3d([],cube3())}
+function demo(k){const{rx,ry}=V;player3d([k+mod],cube3());V.rx=rx;V.ry=ry;$('#c3').firstChild.style.transform=`rotateX(${V.rx}deg) rotateY(${V.ry}deg)`;$('#desc').textContent=k+mod+': '+NOTE[k]+(mod==="'"?', counter-clockwise':mod?', half turn (180°)':k in {M:1,E:1,S:1,x:1,y:1,z:1}?'':', clockwise');setTimeout(()=>step(1),250)}
+function notation(){L.innerHTML=`<div class="row"><button data-l="close">Close</button></div><h2>Notation</h2><p>Tap a letter to see the move. Drag the cube to rotate it. Clockwise means looking straight at that face.</p><div id="c3"><div></div></div><div class="row"><button data-l="view">Reset view</button></div><p class="alg" id="mv"></p><p id="desc" aria-live="polite"></p><div class="row">${[['','Normal'],["'","' (reverse)"],['2','2 (twice)']].map(([v,t])=>`<button data-l="mod" data-v="${v}" class="${mod===v?'on':''}">${t}</button>`).join('')}</div><div class="keys">${Object.entries(NOTE).map(([k,t])=>`<button data-l="key" data-k="${k}"><b>${k}</b> ${t}</button>`).join('')}</div>`;player3d([],cube3())}
 A.notation=()=>{reset();view='nota';mod='';L.hidden=false;draw()};
 function draw(){halt();if(view==='nota')return notation();const r=rec(lc),tabs=`<div class="row"><button data-l="soll" class="${set==='oll'?'on':''}">OLL</button><button data-l="spll" class="${set==='pll'?'on':''}">PLL</button><button data-l="list">All cases</button><select id="flt" aria-label="Filter">${['All',...ST,...Object.keys(GR)].map(k=>`<option ${k===flt?'selected':''}>${k}</option>`).join('')}</select><button data-l="close">Close</button></div>`;
 L.innerHTML=tabs+(view==='list'?`<p>${set.toUpperCase()} · known ${ALGS.filter((_,i)=>rec(i+1).s===2).length}/${ALGS.length}</p><div class="cases">${pool().map(n=>`<button data-l="c${n}" class="k${rec(n).s}">${diagram(n)}<br>${title(n)}</button>`).join('')}</div>`:
@@ -241,7 +241,7 @@ L.innerHTML=tabs+(view==='list'?`<p>${set.toUpperCase()} · known ${ALGS.filter(
 $('#flt').onchange=e=>{flt=e.target.value;e.target.blur();view='list';draw()};if(view==='case')player3d()}
 A.learn=()=>{reset();view='list';L.hidden=false;draw()};
 L.onclick=async e=>{const b=e.target.closest('[data-l]');if(!b)return;const a=b.dataset.l;b.blur();
-if(a==='key')return demo(b.dataset.k);if(a==='mod'){mod=b.dataset.v;return L.querySelectorAll('[data-l=mod]').forEach(x=>x.classList.toggle('on',x===b))}
+if(a==='key')return demo(b.dataset.k);if(a==='view'){V.rx=-32;V.ry=-35;$('#c3').firstChild.style.transform='rotateX(-32deg) rotateY(-35deg)';return}if(a==='mod'){mod=b.dataset.v;return L.querySelectorAll('[data-l=mod]').forEach(x=>x.classList.toggle('on',x===b))}
 if(a==='play'){if(V.playing){V.playing=false;return paint()}if(V.i>=V.moves.length){draw()}V.playing=true;paint();return run()}
 if(a==='fwd'||a==='back'){V.playing=false;return step(a==='fwd'?1:-1)}
 if(a==='rst')return draw();
