@@ -25,7 +25,7 @@ dialog{background:var(--pan);color:var(--tx);border:1px solid var(--ln);border-r
 #x{position:sticky;top:0;width:100%;z-index:1}
 #mus{position:fixed;left:8px;bottom:8px;width:340px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:auto;padding:10px;background:var(--pan);border:1px solid var(--ln);border-radius:12px;z-index:7;text-align:center}#url{width:100%}#sp{width:100%;border:0;border-radius:12px}.clean #mus,.run #mus,.cfg #mus{visibility:hidden}
 #phase{font-size:32px;font-weight:700;color:var(--ac);min-height:40px}
-#learn{position:fixed;inset:0;overflow:auto;background:var(--bg);padding:14px;text-align:center;z-index:8}.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}.cases .k1{border-color:var(--wa)}.cases .k2{border-color:var(--go)}.dg{width:80px;height:80px}h2+.dg{width:180px;height:180px}.alg{font-size:24px;font-weight:700}#lt{font-size:80px;font-weight:700}#learn .on{border-color:var(--ac);background:var(--ac)}
+#learn{position:fixed;inset:0;overflow:auto;background:var(--bg);padding:14px;text-align:center;z-index:8}.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}.cases .k1{border-color:var(--wa)}.cases .k2{border-color:var(--go)}.dg{width:80px;height:80px}h2+.dg{width:180px;height:180px}.alg{font-size:24px;font-weight:700}#c3{width:260px;height:260px;margin:8px auto;perspective:900px;position:relative;touch-action:none;cursor:grab}#c3>div{position:absolute;left:50%;top:50%}#c3 div{transform-style:preserve-3d}.cb{position:absolute}.cb i{position:absolute;width:50px;height:50px;left:-25px;top:-25px;border:2px solid #000;border-radius:7px;backface-visibility:hidden}#mv b{color:var(--ac);text-decoration:underline}#learn .on{border-color:var(--ac);background:var(--ac)}
 </style></head><body>
 <header><select id="ses" aria-label="Session"></select><button data-a="new">New session</button><button data-a="ren">Rename</button><button data-a="del">Delete session</button><select id="pz" aria-label="Puzzle"></select><button data-a="full">Fullscreen</button><button data-a="learn">Learn cases</button><button data-a="music">Music</button><button data-a="cfg">Settings</button></header>
 <main><section id="stage"><button id="tab" data-a="panel" aria-label="Show or hide side panel"></button><button data-a="full" id="ex">Exit fullscreen</button><div><div id="scr"></div><svg id="net" role="img" aria-label="Scrambled cube net"></svg><div class="row extra"><button data-a="prev">Previous</button><button data-a="next">Next</button><button data-a="copy">Copy</button></div></div>
@@ -186,9 +186,11 @@ const title=n=>set==='oll'?'OLL '+n:PN[n-1]+'-perm';
 const group=n=>Object.keys(GR).find(k=>GR[k].includes(n));
 const toks=a=>a.replace(/[()]/g,' ').trim().split(/\s+/);
 const inv=a=>toks(a).reverse().map(m=>m.endsWith('2')||m.endsWith("2'")?m.replace("'",''):m.endsWith("'")?m.slice(0,-1):m+"'").join(' ');
-function apply3(alg){const st=cube3();for(const m of toks(alg)){const x=/^([URFDLBurfdlbMxyz])(w?)(2?'?)$/.exec(m);if(!x)return null;let f=x[1],lo=1,hi=9;
+function info(m){const x=/^([URFDLBurfdlbMxyz])(w?)(2?'?)$/.exec(m);if(!x)return null;let f=x[1],lo=1,hi=9;
 if(f==='M'){f='L';lo=-1;hi=1}else if('xyz'.includes(f)){f={x:'R',y:'U',z:'F'}[f];lo=-9}else if(x[2]||f!==f.toUpperCase()){f=f.toUpperCase();lo=-1}
-const a=FC[f][0];for(let t=x[3].startsWith('2')?2:x[3]?3:1;t--;)for(const s of st){const d=dot(s.p,a);if(d>lo&&d<hi){const p=s.p,c=[a[1]*p[2]-a[2]*p[1],a[2]*p[0]-a[0]*p[2],a[0]*p[1]-a[1]*p[0]];s.p=a.map((v,i)=>v*d-c[i])}}}return st}
+return{f,lo,hi,t:x[3].startsWith('2')?2:x[3]?3:1}}
+function turnState(st,x){const a=FC[x.f][0];for(let t=x.t;t--;)for(const s of st){const d=dot(s.p,a);if(d>x.lo&&d<x.hi){const p=s.p,c=[a[1]*p[2]-a[2]*p[1],a[2]*p[0]-a[0]*p[2],a[0]*p[1]-a[1]*p[0]];s.p=a.map((v,i)=>v*d-c[i])}}}
+function apply3(alg){const st=cube3();for(const m of toks(alg)){const x=info(m);if(!x)return null;turnState(st,x)}return st}
 function cube3(){const st=[];for(const k in FC){const[N,R,Dn]=FC[k];for(let r=0;r<3;r++)for(let c=0;c<3;c++)st.push({k,p:N.map((v,i)=>v*3+R[i]*(2*c-2)+Dn[i]*(2*r-2))})}return st}
 const at=(st,p)=>st.find(s=>s.p.every((v,i)=>v===p[i]));
 const TOP=[];for(let z=-2;z<=2;z+=2)for(let x=-2;x<=2;x+=2)TOP.push([x,3,z]);
@@ -202,25 +204,40 @@ const turn=p=>at4(p);function at4(b){const all=[...TOP,...SIDE];return all.map((
 const key=b=>{const k=[],F='FRBL';for(let i=0;i<4;i++){for(let j=0;j<4;j++)k.push(b.map(v=>F.includes(v)?F[(F.indexOf(v)+j)%4]:v).join(''));b=turn(b)}return k.sort()[0]};
 const rec=n=>O[n]??={s:0,t:[],alg:''},algOf=n=>rec(n).alg||ALGS[n-1];
 function diagram(n){const b=pattern(algOf(n));return`<svg class="dg" viewBox="-2 -2 4 4" role="img" aria-label="${title(n)}">`+[...TOP,...SIDE].map(([x,y,z],i)=>{const fill=set==='oll'?(b[i]?C.cD:'#667085'):y===3?C.cD:{F:C.cF,R:C.cL,B:C.cB,L:C.cR}[b[i]];let X=x/2,Z=z/2,w=.9,h=.9;if(y===2){if(Math.abs(x)===3){X=Math.sign(x)*1.75;w=.3}else{Z=Math.sign(z)*1.75;h=.3}}return`<rect x="${X-w/2}" y="${Z-h/2}" width="${w}" height="${h}" rx=".08" fill="${fill}"/>`}).join('')+'</svg>'}
-const ST=['New','Learning','Known'],L=$('#learn');let view='list',lc=1,flt='All',pt=0,p0=0,show=false,setup='',tick;
-const best=a=>a.length?fmt(Math.min(...a)):'–',mean=a=>a.length?fmt(a.reduce((x,y)=>x+y)/a.length):'–';
+const ST=['New','Learning','Known'],L=$('#learn');let view='list',lc=1,flt='All',V=null;
 const pool=()=>ALGS.map((_,i)=>i+1).filter(n=>flt==='All'||(ST.includes(flt)?ST[rec(n).s]===flt:group(n)===flt));
-function pickCase(){const p=pool();if(!p.length){flt='All';return pickCase()}const w=p.map(n=>{const r=rec(n),t=r.t.slice(-5);return(3-r.s)*(t.length?Math.max(1,t.reduce((x,y)=>x+y)/t.length/1000):5)*(n===lc&&p.length>1?0:1)});let x=Math.random()*w.reduce((a,b)=>a+b);lc=p[w.findIndex(v=>(x-=v)<0)]??p[0];newSetup()}
-function newSetup(){show=false;const auf=pick(['','U ',"U' ",'U2 ']);setup=auf+inv(algOf(lc))+[''," U"," U'",' U2'][rnd(4)]}
-function draw(){const r=rec(lc),tabs=`<div class="row"><button data-l="soll" class="${set==='oll'?'on':''}">OLL</button><button data-l="spll" class="${set==='pll'?'on':''}">PLL</button><button data-l="list">Learn</button><button data-l="train">Practise</button><select id="flt" aria-label="Filter">${['All',...ST,...Object.keys(GR)].map(k=>`<option ${k===flt?'selected':''}>${k}</option>`).join('')}</select><button data-l="close">Close</button></div>`,status=ST.map((t,i)=>`<button data-l="s${i}" class="${r.s===i?'on':''}">${t}</button>`).join('');
-let h;if(view==='list')h=`<p>${set.toUpperCase()} · known ${ALGS.filter((_,i)=>rec(i+1).s===2).length}/${ALGS.length}</p><div class="cases">${pool().map(n=>`<button data-l="c${n}" class="k${rec(n).s}">${diagram(n)}<br>${title(n)}</button>`).join('')}</div>`;
-else if(view==='case')h=`<h2>${title(lc)} · ${group(lc)}</h2>${diagram(lc)}<p class="alg">${esc(algOf(lc))}</p><p>Setup from solved: ${esc(inv(algOf(lc)))}</p><div class="row">${status}</div><div class="row"><button data-l="edit">Use my own algorithm</button><button data-l="reset">Restore default</button><button data-l="one">Practise this case</button></div><p id="lmsg"></p>`;
-else h=`<p>Setup (yellow on top, green in front):</p><p class="alg">${esc(setup)}</p><div id="lt">${fmt(pt)}</div><p>Space or the button: start, then stop.</p><div class="row"><button data-l="go">${p0?'Stop':'Start'}</button><button data-l="ans">Show answer</button><button data-l="skip">Next case</button></div>${show?`<h2>${title(lc)}</h2>${diagram(lc)}<p class="alg">${esc(algOf(lc))}</p><div class="row">${status}</div><p>Best ${best(r.t)} · mean ${mean(r.t)} · ${r.t.length} attempts</p>`:''}`;
-L.innerHTML=tabs+h;$('#flt').onchange=e=>{flt=e.target.value;e.target.blur();if(view==='train')pickCase();draw()}}
-function go(){if(!p0){p0=now();pt=0;show=false;draw();tick=setInterval(()=>$('#lt').textContent=fmt(now()-p0),30)}else{clearInterval(tick);pt=now()-p0;p0=0;const r=rec(lc);r.t=[...r.t,Math.floor(pt)].slice(-50);show=true;save();draw()}}
-function stopL(){clearInterval(tick);p0=pt=0}
+/* 3D player */
+const SIDES=[[0,0,1,''],[0,0,-1,'rotateY(180deg)'],[1,0,0,'rotateY(90deg)'],[-1,0,0,'rotateY(-90deg)'],[0,1,0,'rotateX(90deg)'],[0,-1,0,'rotateX(-90deg)']];
+const hue=k=>set==='oll'?(k==='U'?C.cD:'#3a3f47'):{U:C.cD,D:C.cU,F:C.cF,R:C.cL,L:C.cR,B:C.cB}[k];
+function player3d(){const moves=toks(algOf(lc)),cubies=[];for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1])cubies.push([x,y,z]);
+const box=$('#c3'),cube=box.firstChild;cube.innerHTML=cubies.map(()=>'<div class="cb">'+SIDES.map(s=>`<i style="transform:${s[3]} translateZ(25px)"></i>`).join('')+'</div>').join('');
+V={moves,i:0,st:apply3(inv(algOf(lc))),rx:-32,ry:-35,raf:0,playing:false};
+const look=()=>cube.style.transform=`rotateX(${V.rx}deg) rotateY(${V.ry}deg)`;look();paint();
+box.onpointerdown=e=>{box.setPointerCapture(e.pointerId);let px=e.clientX,py=e.clientY;box.onpointermove=m=>{V.ry+=(m.clientX-px)/2;V.rx=Math.max(-89,Math.min(89,V.rx-(m.clientY-py)/2));px=m.clientX;py=m.clientY;look()}};
+box.onpointerup=box.onpointercancel=()=>box.onpointermove=null}
+const place=(c,pre='')=>`${pre}translate3d(${c[0]*50}px,${-c[1]*50}px,${c[2]*50}px)`;
+function paint(){let n=0;for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1]){const el=$('#c3').firstChild.children[n++],c=[x,y,z];el.style.transform=place(c);SIDES.forEach((s,j)=>{const t=at(V.st,c.map((v,k)=>2*v+s[k]));el.children[j].style.background=t?hue(t.k):'#000'})}
+$('#mv').innerHTML=V.moves.map((m,i)=>i===V.i?`<b>${esc(m)}</b>`:esc(m)).join(' ');const p=$('[data-l=play]');p.textContent=V.playing?'Pause':'Play solution'}
+/* animate one move forward (dir 1) or backwards (dir -1) */
+function step(dir,then){if(!V||V.raf)return;if(dir>0?V.i>=V.moves.length:V.i<=0){V.playing=false;return paint()}
+const v=V,m=v.moves[dir>0?v.i:v.i-1],mv=dir>0?m:inv(m),x=info(mv),a=FC[x.f][0],deg=x.t===3?-90:90*x.t,t0=now(),dur=x.t===2?500:320;
+const tick=()=>{if(V!==v)return;const q=Math.min(1,(now()-t0)/dur);let n=0;for(const i of[-1,0,1])for(const j of[-1,0,1])for(const k of[-1,0,1]){const c=[i,j,k],d=2*dot(c,a),el=$('#c3').firstChild.children[n++];if(d>x.lo&&d<x.hi)el.style.transform=place(c,`rotate3d(${a[0]},${-a[1]},${a[2]},${q*deg}deg) `)}
+if(q<1)v.raf=requestAnimationFrame(tick);else{v.raf=0;turnState(v.st,x);v.i+=dir;paint();then?.()}};tick()}
+const run=()=>{if(V?.playing)step(1,()=>setTimeout(run,90))};
+const halt=()=>{if(V){V.playing=false;cancelAnimationFrame(V.raf);V=null}};
+function draw(){halt();const r=rec(lc),tabs=`<div class="row"><button data-l="soll" class="${set==='oll'?'on':''}">OLL</button><button data-l="spll" class="${set==='pll'?'on':''}">PLL</button><button data-l="list">All cases</button><select id="flt" aria-label="Filter">${['All',...ST,...Object.keys(GR)].map(k=>`<option ${k===flt?'selected':''}>${k}</option>`).join('')}</select><button data-l="close">Close</button></div>`;
+L.innerHTML=tabs+(view==='list'?`<p>${set.toUpperCase()} · known ${ALGS.filter((_,i)=>rec(i+1).s===2).length}/${ALGS.length}</p><div class="cases">${pool().map(n=>`<button data-l="c${n}" class="k${rec(n).s}">${diagram(n)}<br>${title(n)}</button>`).join('')}</div>`:
+`<h2>${title(lc)} · ${group(lc)}</h2>${diagram(lc)}<div id="c3" role="img" aria-label="3D solution, drag to rotate"><div></div></div><p class="alg" id="mv"></p><div class="row"><button data-l="play">Play solution</button><button data-l="back">◀ Step</button><button data-l="fwd">Step ▶</button><button data-l="rst">Restart</button></div><p>Setup from solved: ${esc(inv(algOf(lc)))}</p><div class="row">${ST.map((t,i)=>`<button data-l="s${i}" class="${r.s===i?'on':''}">${t}</button>`).join('')}</div><div class="row"><button data-l="edit">Use my own algorithm</button><button data-l="reset">Restore default</button></div><p id="lmsg"></p>`);
+$('#flt').onchange=e=>{flt=e.target.value;e.target.blur();view='list';draw()};if(view==='case')player3d()}
 A.learn=()=>{reset();view='list';L.hidden=false;draw()};
 L.onclick=async e=>{const b=e.target.closest('[data-l]');if(!b)return;const a=b.dataset.l;b.blur();
-if(a==='go')return go();if(a==='ans'){show=true;return draw()}
+if(a==='play'){if(V.playing){V.playing=false;return paint()}if(V.i>=V.moves.length){draw()}V.playing=true;paint();return run()}
+if(a==='fwd'||a==='back'){V.playing=false;return step(a==='fwd'?1:-1)}
+if(a==='rst')return draw();
 if(a==='edit'){const v=await ask('Your algorithm for '+title(lc),algOf(lc));if(v===null)return;const p=pattern(v);if(p&&key(p)===key(pattern(ALGS[lc-1]))){rec(lc).alg=v;save();draw()}else $('#lmsg').textContent='That algorithm does not solve this case.';return}
 if(/^s\d$/.test(a)){rec(lc).s=+a[1];save();return draw()}
-stopL();if(a==='soll'||a==='spll'){use(a.slice(1));flt='All';lc=1;view='list';return draw()}if(a==='close'){L.hidden=true;return}
-if(a==='list')view='list';else if(a==='train'){view='train';pickCase()}else if(a==='skip')pickCase();else if(a==='one'){view='train';newSetup()}else if(a==='reset'){rec(lc).alg='';save()}else if(a[0]==='c'){lc=+a.slice(1);view='case'}draw()};
-addEventListener('keydown',e=>{if(L.hidden||$('#ask').open)return;if(e.key==='Escape'){stopL();L.hidden=true}else if(e.code==='Space'&&view==='train'){e.preventDefault();if(!e.repeat)go()}});
+if(a==='close'){halt();L.hidden=true;return}
+if(a==='soll'||a==='spll'){use(a.slice(1));flt='All';lc=1;view='list'}else if(a==='list')view='list';else if(a==='reset'){rec(lc).alg='';save()}else if(a[0]==='c'){lc=+a.slice(1);view='case'}draw()};
+addEventListener('keydown',e=>{if(!L.hidden&&!$('#ask').open&&e.key==='Escape'){halt();L.hidden=true}});
 </script>
 </body></html>
