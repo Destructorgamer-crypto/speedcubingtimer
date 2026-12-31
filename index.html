@@ -57,6 +57,7 @@ dialog{background:var(--pan);color:var(--tx);border:1px solid var(--ln);border-r
 .sk-Wood .cb i.cap::after{left:16px;top:16px;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,#c9962f 55%,#6e4a10);box-shadow:0 1px 3px #0008}
 .skin .cb i.in{background-image:none!important;box-shadow:none;border:0;border-radius:3px}
 .skin .cb i.in::before,.skin .cb i.in::after{display:none}
+#scr .ok{color:var(--go);opacity:.55}#scr div.ok{opacity:1;font-weight:700}#scr .now{background:var(--ac);color:#fff;border-radius:6px;padding:0 6px}#scr .fix{color:var(--wa);font-weight:700}
 </style></head><body>
 <header><select id="ses" aria-label="Session"></select><button data-a="new">New session</button><button data-a="ren">Rename</button><button data-a="del">Delete session</button><select id="pz" aria-label="Puzzle"></select><button data-a="full">Fullscreen</button><button data-a="learn">Learn cases</button><button data-a="notation">Notation</button><button data-a="wca">WCA mode</button><button data-a="smart">SmartCube</button><button data-a="music">Music</button><button data-a="cfg">Settings</button></header>
 <main><section id="stage"><div id="cbar"><b id="cstat"></b> <button data-a="quit">Quit round</button></div><button id="tab" data-a="panel" aria-label="Show or hide side panel"></button><button data-a="full" id="ex">Exit fullscreen</button><div><div id="scr"></div><svg id="net" role="img" aria-label="Scrambled cube net"></svg><div class="row extra"><button data-a="prev">Previous</button><button data-a="next">Next</button><button data-a="copy">Copy</button></div></div>
@@ -104,7 +105,7 @@ function cube(n,scr){const st=[];for(const k in FC){const[N,Rt,Dn]=FC[k];for(let
 for(const m of scr.split(' ')){const x=/^(\d?)([URFDLB])(w?)(['2]?)$/.exec(m);if(!x)continue;const a=FC[x[2]][0],w=x[3]?+x[1]||2:1;
 for(let t=x[4]==='2'?2:x[4]?3:1;t--;)for(const s of st)if(dot(s.p,a)>n-2*w){const p=s.p,d=dot(a,p),cr=[a[1]*p[2]-a[2]*p[1],a[2]*p[0]-a[0]*p[2],a[0]*p[1]-a[1]*p[0]];s.p=a.map((v,i)=>v*d-cr[i])}}
 return st.map(s=>{const f=Object.keys(FC).find(k=>dot(s.p,FC[k][0])===n),[,Rt,Dn,gx,gy]=FC[f];return{f,k:s.k,x:gx*n+(dot(s.p,Rt)+n-1)/2,y:gy*n+(dot(s.p,Dn)+n-1)/2,gx,gy}})}
-function showScr(){const s=hist[hi]||'',n=/^\dx/.test(S().pz)?+S().pz[0]:0,svg=$('#net');$('#scr').textContent=s;svg.style.display=C.net&&n?'':'none';const sg=$('#stage');sg.style.paddingTop=sg.style.paddingBottom='';if(!n)return;
+function showScr(){const s=hist[hi]||'',n=/^\dx/.test(S().pz)?+S().pz[0]:0,svg=$('#net');$('#scr').textContent=s;window.smartCube?.scr();svg.style.display=C.net&&n?'':'none';const sg=$('#stage');sg.style.paddingTop=sg.style.paddingBottom='';if(!n)return;
 svg.setAttribute('viewBox',`0 0 ${4*n+.6} ${3*n+.4}`);svg.style.width=C.ns+'px';svg.innerHTML=cube(n,s).map(q=>`<rect x="${q.x+q.gx*.2}" y="${q.y+q.gy*.2}" width=".94" height=".94" rx=".1" fill="${C['c'+q.k]}"/>`).join('');$(C.np==='time'?'#lamps':'#scr').after(svg);svg.setAttribute('class',C.np);if(C.net&&/^[tb][lr]$/.test(C.np)){const ht=svg.getBoundingClientRect().height;if(ht)sg.style[C.np[0]==='t'?'paddingTop':'paddingBottom']=ht+16+'px'}}
 /* Formato y estadísticas */
 const val=s=>s.p<0?Infinity:s.t+s.p;
@@ -358,9 +359,25 @@ const solved=()=>Object.values(FC).every(([N])=>new Set(st.filter(s=>dot(s.p,N)=
 let rec={};const dress=()=>{$('#sc3').className='skin sk-'+curSkin();$('#skin').value=curSkin();paintCube()};
 $('#skin').onchange=e=>{C.skin=e.target.value;e.target.blur();save();dress()};
 const data=start=>{if(rec.t0!==start||!rec.mv.length)return;const sp=analyse(rec.sc,rec.mv,now()-start);return{mv:rec.mv,sc:rec.sc,...(sp&&{sp,ph:CFOP.join()})}};
+/* follow the scramble with the real cube; wrong turns go on an undo stack */
+let text=null,k=0,part=0,wrong=[],live=false;
+const NAME=['','',"2","'"],nm=(f,q)=>f+NAME[q];
+const active=()=>(conn||B.classList.contains('smart'))&&/^3x3/.test(S().pz);
+function sync2(){const s=hist[hi]||'';if(s!==text){text=s;k=part=0;wrong=[];live=false}
+if(solved()){k=part=0;wrong=[];live=true}
+else if(facelets(st)===facelets(apply3(s))){k=toks(s).length;part=0;wrong=[];live=true}}
+function track(x){if(!live||k>=toks(text).length&&!wrong.length&&facelets(st)===facelets(apply3(text)))return;
+const want=info(toks(text)[k]||''),top=wrong.at(-1);
+if(!wrong.length&&want&&want.f===x.f){part=(part+x.t)%4;if(part===want.t){k++;part=0}}
+else if(top&&top[0]===x.f){top[1]=(top[1]+x.t)%4;if(!top[1])wrong.pop()}
+else wrong.push([x.f,x.t])}
+function showTrack(){const el=$('#scr');if(!active()){el.textContent=hist[hi]||'';return}
+const m=toks(text),done=k>=m.length&&!wrong.length;
+el.innerHTML=m.map((v,i)=>{if(i<k)return`<span class="ok">${v}</span>`;if(i===k&&live&&!wrong.length){const w=info(v);return`<span class="now">${part?nm(w.f,(w.t-part+4)%4):v}</span>`}return`<span>${v}</span>`}).join(' ')+(done?'<div class="ok">Scrambled! Ready.</div>':wrong.length?`<div class="fix">Undo: ${wrong.slice().reverse().map(([f,q])=>nm(f,4-q)).join(' ')}</div>`:live?'':'<div class="fix">Solve the cube (or press Mark solved) to follow the scramble.</div>')}
+const scramble3=()=>{if(active()){sync2()}showTrack()};
 function handle(e){if(conn&&!got){if(e.type==='DISCONNECT'){conn=null;return drop()}if(e.type!=='FACELETS'||!valid(e.facelets))return;got=true;clearTimeout(watch);msg('Connected to '+conn.deviceName);layout(true)}
-if(e.type==='MOVE'){const x=info(e.move);if(!x)return;const run=timerState()==='run';if(run){if(rec.t0!==t0)rec={t0,sc:facelets(st),mv:[]};rec.mv.push([e.move,Math.round(now()-t0)])}turnState(st,x);moves=[...moves,e.move].slice(-12);$('#scmoves').textContent=moves.join(' ');paintCube();check();clearTimeout(sync);sync=setTimeout(()=>conn?.sendCubeCommand({type:'REQUEST_FACELETS'}),600)}
-else if(e.type==='FACELETS'){st=cube3();[...e.facelets].forEach((k,i)=>st[i].k=k);paintCube();check()}
+if(e.type==='MOVE'){const x=info(e.move);if(!x)return;const run=timerState()==='run';if(run){if(rec.t0!==t0)rec={t0,sc:facelets(st),mv:[]};rec.mv.push([e.move,Math.round(now()-t0)])}turnState(st,x);if(active()&&/idle|stopped/.test(timerState())){sync2();if(!solved()&&!(k>=toks(text).length))track(x);sync2();showTrack()}moves=[...moves,e.move].slice(-12);$('#scmoves').textContent=moves.join(' ');paintCube();check();clearTimeout(sync);sync=setTimeout(()=>conn?.sendCubeCommand({type:'REQUEST_FACELETS'}),600)}
+else if(e.type==='FACELETS'){st=cube3();[...e.facelets].forEach((k,i)=>st[i].k=k);paintCube();check();if(timerState()!=='run')scramble3()}
 else if(e.type==='GYRO'){const v=e.quaternion;q={x:v.x,y:v.z,z:-v.y,w:v.w};q0??=q;look()}
 else if(e.type==='BATTERY')$('#scbat').textContent='Battery '+e.batteryLevel+'%';
 else if(e.type==='DISCONNECT'){conn=null;layout(false);$('#scbtn').textContent='Connect';msg('Cube disconnected.')}}
@@ -368,13 +385,13 @@ const MAC=/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i;
 async function mac(dev,last){name=dev.name;D.mac??={};if(D.mac[name])return used=D.mac[name];if(!last&&dev.watchAdvertisements)return null;
 const v=await ask('Cube MAC address (AA:BB:CC:DD:EE:FF). See chrome://bluetooth-internals','');if(!v||!MAC.test(v))return null;used=D.mac[name]=v.toUpperCase();save();return used}
 const B=document.body;
-function layout(on){B.classList.toggle('smart',on);(on?$('#stage'):B).append(P);if(on)P.hidden=false;B.classList.toggle('swap',on&&!!C.swap)}
+function layout(on){B.classList.toggle('smart',on);setTimeout(()=>scramble3());(on?$('#stage'):B).append(P);if(on)P.hidden=false;B.classList.toggle('swap',on&&!!C.swap)}
 for(const ev of['pointerdown','pointerup'])P.addEventListener(ev,e=>e.stopPropagation());
 A.scswap=()=>{C.swap=!C.swap;save();layout(true)};
 A.smart=()=>{if(conn)layout(!B.classList.contains('smart'));else P.hidden=!P.hidden};
 A.scview=()=>{rx=-28;ry=-32;q0=q;look()};
 A.scforget=()=>{delete D.mac?.[name];D.mac={};save();msg('Saved MAC address removed. Connect again.')};
-A.scsolved=async()=>{st=cube3();paintCube();try{await conn?.sendCubeCommand({type:'REQUEST_RESET'})}catch(e){msg('Could not reset the cube.')}};
+A.scsolved=async()=>{st=cube3();paintCube();scramble3();try{await conn?.sendCubeCommand({type:'REQUEST_RESET'})}catch(e){msg('Could not reset the cube.')}};
 A.scconnect=async()=>{if(conn){await conn.disconnect();return handle({type:'DISCONNECT'})}
 if(!navigator.bluetooth)return msg('This browser has no Web Bluetooth. Use Chrome or Edge.');
 msg('Turn a face to wake the cube, then pick it in the list.');
@@ -384,6 +401,6 @@ clearTimeout(watch);watch=setTimeout(()=>{if(!got&&conn)drop()},5000)}
 catch(e){msg('Could not connect: '+e.message)}};
 let drag=null;const box=$('#sc3');box.onpointerdown=e=>{box.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]};
 box.onpointermove=e=>{if(!drag)return;ry+=(e.clientX-drag[0])/2;rx-=(e.clientY-drag[1])/2;drag=[e.clientX,e.clientY];look()};box.onpointerup=box.onpointercancel=()=>drag=null;
-window.smartCube={data,dress,layout,handle,state:()=>st};dress();look()})();
+window.smartCube={scr:scramble3,data,dress,layout,handle,state:()=>st};dress();look()})();
 </script>
 </body></html>
