@@ -31,13 +31,13 @@ dialog{background:var(--pan);color:var(--tx);border:1px solid var(--ln);border-r
 #cbar{display:none}.comp #cbar{display:block}.comp header,.comp aside,.comp .extra,.comp #tab,.comp #net,.comp #pb{display:none!important}.comp main{display:block}.run #cbar button,.clean #cbar button{visibility:hidden}#res{text-align:center;max-width:460px;width:92%}
 #sc{position:fixed;right:8px;bottom:8px;width:300px;max-height:calc(100% - 16px);overflow:auto;padding:8px;background:var(--pan);border:1px solid var(--ln);border-radius:12px;z-index:7;text-align:center}#sc3{height:210px;perspective:900px;position:relative;touch-action:none;cursor:grab}#sc3>div{position:absolute;left:50%;top:50%}#sc3 div{transform-style:preserve-3d}.cfg:not(.smart) #sc{visibility:hidden}
 #stage>div:has(>#scr){grid-area:scr}#stage>div:has(>#time){grid-area:time}
-.smart #stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px) minmax(0,1fr);grid-template-areas:"bar bar bar" "time cube ." "scr scr scr" "act act act";align-items:center;gap:10px;padding:16px!important}
-.smart.swap #stage{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);grid-template-areas:"bar bar bar" ". time cube" "scr scr scr" "act act act"}
+.smart #stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px) minmax(0,1fr);grid-template-areas:"bar bar bar" "time cube ." "act act act";align-items:center;gap:10px;padding:16px!important}
+.smart.swap #stage{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);grid-template-areas:"bar bar bar" ". time cube" "act act act"}
 .smart #cbar{grid-area:bar}.smart #stage>.row{grid-area:act}.smart #net{display:none!important}
 .smart #sc{grid-area:cube;position:static;width:auto;max-height:none;overflow:visible;background:none;border:0;padding:0}.smart #sc3{height:380px}.smart #sc3>div{scale:1.5}.smart.swap #sc3{height:260px}.smart.swap #sc3>div{scale:1}
 .smart #time{font-size:calc(min(5.5vw,80px)*var(--fs))}.smart.swap #time{font-size:calc(min(9vw,130px)*var(--fs))}.smart #lcd{font-size:calc(min(5vw,75px)*var(--fs))}.smart #lamps{gap:30px}
 .smart #sc [data-a=smart],#scswap{display:none}.smart #scswap{display:inline-block}.run #sc .row,.clean #sc .row,.run #sc p,.clean #sc p{visibility:hidden}
-@media(max-width:600px){.smart #stage,.smart.swap #stage{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "cube" "time" "scr" "act"}.smart #sc3{height:260px}.smart #sc3>div{scale:1}.smart #time{font-size:calc(17vw*var(--fs))}}
+@media(max-width:600px){.smart #stage,.smart.swap #stage{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "cube" "time" "act"}.smart #sc3{height:260px}.smart #sc3>div{scale:1}.smart #time{font-size:calc(17vw*var(--fs))}}
 .skin .cb i{width:49.4px;height:49.4px;left:-24.7px;top:-24.7px;overflow:hidden}
 .skin .cb i::before,.skin .cb i::after{content:"";position:absolute;pointer-events:none}
 .skin .cb i::before{inset:0;border-radius:inherit}
@@ -58,6 +58,7 @@ dialog{background:var(--pan);color:var(--tx);border:1px solid var(--ln);border-r
 .skin .cb i.in{background-image:none!important;box-shadow:none;border:0;border-radius:3px}
 .skin .cb i.in::before,.skin .cb i.in::after{display:none}
 #scr .ok{color:var(--go);opacity:.55}#scr div.ok{opacity:1;font-weight:700}#scr .now{background:var(--ac);color:#fff;border-radius:6px;padding:0 6px}#scr .fix{color:var(--wa);font-weight:700}
+.smart #sc #scr{margin:4px 0}.smart #sc3{height:340px}.smart.swap #sc3{height:250px}
 </style></head><body>
 <header><select id="ses" aria-label="Session"></select><button data-a="new">New session</button><button data-a="ren">Rename</button><button data-a="del">Delete session</button><select id="pz" aria-label="Puzzle"></select><button data-a="full">Fullscreen</button><button data-a="learn">Learn cases</button><button data-a="notation">Notation</button><button data-a="wca">WCA mode</button><button data-a="smart">SmartCube</button><button data-a="music">Music</button><button data-a="cfg">Settings</button></header>
 <main><section id="stage"><div id="cbar"><b id="cstat"></b> <button data-a="quit">Quit round</button></div><button id="tab" data-a="panel" aria-label="Show or hide side panel"></button><button data-a="full" id="ex">Exit fullscreen</button><div><div id="scr"></div><svg id="net" role="img" aria-label="Scrambled cube net"></svg><div class="row extra"><button data-a="prev">Previous</button><button data-a="next">Next</button><button data-a="copy">Copy</button></div></div>
@@ -392,7 +393,7 @@ const MAC=/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i;
 async function mac(dev,last){name=dev.name;D.mac??={};if(D.mac[name])return used=D.mac[name];if(!last&&dev.watchAdvertisements)return null;
 const v=await ask('Cube MAC address (AA:BB:CC:DD:EE:FF). See chrome://bluetooth-internals','');if(!v||!MAC.test(v))return null;used=D.mac[name]=v.toUpperCase();save();return used}
 const B=document.body;
-function layout(on){B.classList.toggle('smart',on);setTimeout(()=>scramble3());(on?$('#stage'):B).append(P);if(on)P.hidden=false;B.classList.toggle('swap',on&&!!C.swap)}
+function layout(on){B.classList.toggle('smart',on);setTimeout(()=>scramble3());(on?$('#stage'):B).append(P);const blk=$('#scr').parentElement;if(on)$('#sc3').after(blk);else $('#time').parentElement.before(blk);if(on)P.hidden=false;B.classList.toggle('swap',on&&!!C.swap)}
 for(const ev of['pointerdown','pointerup'])P.addEventListener(ev,e=>e.stopPropagation());
 A.scswap=()=>{C.swap=!C.swap;save();layout(true)};
 A.smart=()=>{if(conn)layout(!B.classList.contains('smart'));else P.hidden=!P.hidden};
