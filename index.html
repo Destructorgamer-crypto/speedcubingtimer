@@ -144,9 +144,13 @@ else if(i0){const s=el/1000;$('#time').textContent=s>17?'DNF':s>15?'+2':Math.cei
 raf=requestAnimationFrame(loop)}
 function down(){if(comp?.done)return;if(st!=='run')$('#pb').textContent='';if(st==='run'){const t=now()-t0,names=phases();if(names.length>1&&splits.length<names.length-1){splits.push(t);$('#phase').textContent=names[splits.length];$('#msg').textContent='Phase '+names[splits.length-1]+': '+fmt(t-(splits.at(-2)||0));beep(700);return}stop(t);return}
 if(st==='idle'||st==='insp'){if((comp?!comp.pz.includes('BLD'):C.insp)&&st==='idle')st='arm';else{st='hold';cls('hold');holdT=setTimeout(()=>{st='ready';cls('ready');beep(900)},C.hold)}}}
+function beginRun(){const e=i0?now()-i0:0;pen=e>17000?-1:e>15000?2000:0;cancelAnimationFrame(raf);st='run';splits=[];$('#phase').textContent=phases().length>1?phases()[0]:'';t0=now();i0=0;cls('run');$('#msg').textContent='';loop()}
+function autoInspect(){if(st!=='idle'&&st!=='stopped')return;st='insp';i0=now();warned=0;$('#pb').textContent=$('#msg').textContent='';cls('insp');loop()}
+/* a turn after 2 s of inspection starts the solve */
+function cubeStart(){if(i0&&/insp|hold|ready/.test(st)&&now()-i0>=2000){clearTimeout(holdT);beginRun()}}
 function up(){if(st==='arm'){st='insp';i0=now();warned=0;cls('insp');loop()}
 else if(st==='hold'){clearTimeout(holdT);st=i0?'insp':'idle';cls(i0?'insp':'')}
-else if(st==='ready'){const e=i0?now()-i0:0;pen=e>17000?-1:e>15000?2000:0;cancelAnimationFrame(raf);st='run';splits=[];$('#phase').textContent=phases().length>1?phases()[0]:'';t0=now();i0=0;cls('run');$('#msg').textContent='';loop()}
+else if(st==='ready'){beginRun()}
 else if(st==='stopped')st='idle'}
 function stop(t){const sd=window.smartCube?.data?.(t0);$('#phase').textContent='';cancelAnimationFrame(raf);st='stopped';cls('');const names=phases(),s={t:Math.floor(t),p:pen,s:hist[hi],d:Date.now(),c:''};
 if(names.length>1&&splits.length===names.length-1){s.sp=[...splits,t].map((x,i,a)=>Math.floor(x-(a[i-1]||0)));s.ph=names.join()}
@@ -363,7 +367,10 @@ const data=start=>{if(rec.t0!==start||!rec.mv.length)return;const sp=analyse(rec
 let text=null,k=0,part=0,wrong=[],live=false;
 const NAME=['','',"2","'"],nm=(f,q)=>f+NAME[q];
 const active=()=>(conn||B.classList.contains('smart'))&&/^3x3/.test(S().pz);
-function sync2(){const s=hist[hi]||'';if(s!==text){text=s;k=part=0;wrong=[];live=false}
+let armed=true;
+function ready(){if(!(live&&!wrong.length&&k>=toks(text).length)){armed=true;return}
+if(armed&&$('#learn').hidden&&!$('dialog[open]')&&!S().pz.includes('BLD')&&!comp?.done){armed=false;autoInspect()}}
+function sync2(){const s=hist[hi]||'';if(s!==text){text=s;armed=true;k=part=0;wrong=[];live=false}
 if(solved()){k=part=0;wrong=[];live=true}
 else if(facelets(st)===facelets(apply3(s))){k=toks(s).length;part=0;wrong=[];live=true}}
 function track(x){if(!live||k>=toks(text).length&&!wrong.length&&facelets(st)===facelets(apply3(text)))return;
@@ -376,7 +383,7 @@ const m=toks(text),done=k>=m.length&&!wrong.length;
 el.innerHTML=m.map((v,i)=>{if(i<k)return`<span class="ok">${v}</span>`;if(i===k&&live&&!wrong.length){const w=info(v);return`<span class="now">${part?nm(w.f,(w.t-part+4)%4):v}</span>`}return`<span>${v}</span>`}).join(' ')+(done?'<div class="ok">Scrambled! Ready.</div>':wrong.length?`<div class="fix">Undo: ${wrong.slice().reverse().map(([f,q])=>nm(f,4-q)).join(' ')}</div>`:live?'':'<div class="fix">Solve the cube (or press Mark solved) to follow the scramble.</div>')}
 const scramble3=()=>{if(active()){sync2()}showTrack()};
 function handle(e){if(conn&&!got){if(e.type==='DISCONNECT'){conn=null;return drop()}if(e.type!=='FACELETS'||!valid(e.facelets))return;got=true;clearTimeout(watch);msg('Connected to '+conn.deviceName);layout(true)}
-if(e.type==='MOVE'){const x=info(e.move);if(!x)return;const run=timerState()==='run';if(run){if(rec.t0!==t0)rec={t0,sc:facelets(st),mv:[]};rec.mv.push([e.move,Math.round(now()-t0)])}turnState(st,x);if(active()&&/idle|stopped/.test(timerState())){sync2();if(!solved()&&!(k>=toks(text).length))track(x);sync2();showTrack()}moves=[...moves,e.move].slice(-12);$('#scmoves').textContent=moves.join(' ');paintCube();check();clearTimeout(sync);sync=setTimeout(()=>conn?.sendCubeCommand({type:'REQUEST_FACELETS'}),600)}
+if(e.type==='MOVE'){const x=info(e.move);if(!x)return;if(active())cubeStart();const run=timerState()==='run';if(run){if(rec.t0!==t0)rec={t0,sc:facelets(st),mv:[]};rec.mv.push([e.move,Math.round(now()-t0)])}turnState(st,x);if(active()&&/idle|stopped/.test(timerState())){sync2();if(!solved())track(x);sync2();showTrack();ready()}moves=[...moves,e.move].slice(-12);$('#scmoves').textContent=moves.join(' ');paintCube();check();clearTimeout(sync);sync=setTimeout(()=>conn?.sendCubeCommand({type:'REQUEST_FACELETS'}),600)}
 else if(e.type==='FACELETS'){st=cube3();[...e.facelets].forEach((k,i)=>st[i].k=k);paintCube();check();if(timerState()!=='run')scramble3()}
 else if(e.type==='GYRO'){const v=e.quaternion;q={x:v.x,y:v.z,z:-v.y,w:v.w};q0??=q;look()}
 else if(e.type==='BATTERY')$('#scbat').textContent='Battery '+e.batteryLevel+'%';
