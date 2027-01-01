@@ -39,6 +39,8 @@ dialog{background:var(--pan);color:var(--tx);border:1px solid var(--ln);border-r
 .smart #sc [data-a=smart],#scswap{display:none}.smart #scswap{display:inline-block}.run #sc .row,.clean #sc .row,.run #sc p,.clean #sc p{visibility:hidden}
 @media(max-width:600px){.smart #stage,.smart.swap #stage{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "cube" "time" "act"}.smart #sc3{height:260px}.smart #sc3>div{scale:1}.smart #time{font-size:calc(17vw*var(--fs))}}
 .skin .cb i{border:4px solid #0c0c0e;border-radius:8px}.skin .cb i.in{border:0;border-radius:3px}
+#scr .ok{color:var(--go);opacity:.55}#scr div.ok{opacity:1;font-weight:700}#scr .now{background:var(--ac);color:#fff;border-radius:6px;padding:0 6px}#scr .fix{color:var(--wa);font-weight:700}
+.smart #sc #scr{margin:4px 0}.smart #sc3{height:340px}.smart.swap #sc3{height:250px}
 #cancel{display:none}.touch.clean:not(.run) #cancel{display:block;position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9}
 .touch{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}.touch button,.touch select{min-height:44px;touch-action:manipulation}.touch input,.touch select{font-size:16px}.touch input[type=checkbox]{width:24px;height:24px}.touch #stage{-webkit-user-select:none;user-select:none}
 .tablet #time{font-size:calc(min(18vw,190px)*var(--fs))}.tablet #scr{font-size:calc(var(--sc) + 4px)}
@@ -5488,7 +5490,7 @@ else if(top&&top[0]===x.f){top[1]=(top[1]+x.t)%4;if(!top[1])wrong.pop()}
 else if(!dirty)wrong.push([x.f,x.t])}
 function showTrack(){const el=$('#scr');if(!active()){el.textContent=hist[hi]||'';return}
 const m=toks(text),done=k>=m.length&&!wrong.length;
-el.innerHTML=m.map((v,i)=>{if(i<k)return`<span class="ok">${v}</span>`;if(i===k&&live&&!wrong.length){const w=info(v);return`<span class="now">${part?nm(w.f,(w.t-part+4)%4):v}</span>`}return`<span>${v}</span>`}).join(' ')+(done?'<div class="ok">Scrambled! Ready.</div>':wrong.length?`<div class="fix">Undo: ${wrong.slice().reverse().map(([f,q])=>nm(f,4-q)).join(' ')}</div>`:dirty?'<div class="fix">Cube not solved: solve it (or press Mark solved) for an exact scramble.</div>':'')}
+el.innerHTML=m.map((v,i)=>{if(i<k)return`<span class="ok">${v}</span>`;if(i===k&&live&&!wrong.length){const w=info(v);return`<span class="now">${part&&w.t!==2?nm(w.f,(w.t-part+4)%4):v}</span>`}return`<span>${v}</span>`}).join(' ')+(done?'<div class="ok">Scrambled! Ready.</div>':wrong.length?`<div class="fix">Undo: ${wrong.slice().reverse().map(([f,q])=>nm(f,4-q)).join(' ')}</div>`:dirty?'<div class="fix">Cube not solved: solve it (or press Mark solved) for an exact scramble.</div>':'')}
 const scramble3=()=>{if(active()){sync2()}showTrack()};
 function handle(e){if(conn&&!got){if(e.type==='DISCONNECT'){conn=null;return drop()}if(e.type!=='FACELETS'||!valid(e.facelets))return;got=true;clearTimeout(watch);msg('Connected to '+conn.deviceName);layout(true)}
 if(e.type==='MOVE'){const x=info(e.move);if(!x)return;if(active())cubeStart();const run=timerState()==='run';if(run){if(rec.t0!==t0)rec={t0,sc:facelets(st),mv:[]};rec.mv.push([e.move,Math.round(now()-t0)])}turnState(st,x);if(active()&&/idle|stopped/.test(timerState())){sync2();if(!solved())track(x);sync2();showTrack();ready()}moves=[...moves,e.move].slice(-12);$('#scmoves').textContent=moves.join(' ');paintCube();check();clearTimeout(sync);sync=setTimeout(()=>conn?.sendCubeCommand({type:'REQUEST_FACELETS'}),600)}
