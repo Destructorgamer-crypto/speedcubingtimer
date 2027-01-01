@@ -5472,23 +5472,23 @@ const solved=()=>Object.values(FC).every(([N])=>new Set(st.filter(s=>dot(s.p,N)=
 let rec={};const dress=()=>{$('#sc3').className='skin';paintCube()};
 const data=start=>{if(rec.t0!==start||!rec.mv.length)return;const sp=analyse(rec.sc,rec.mv,now()-start);return{mv:rec.mv,sc:rec.sc,...(sp&&{sp,ph:CFOP.join()})}};
 /* follow the scramble with the real cube; wrong turns go on an undo stack */
-let text=null,k=0,part=0,wrong=[],live=false;
+let dirty=false,text=null,k=0,part=0,wrong=[],live=false;
 const NAME=['','',"2","'"],nm=(f,q)=>f+NAME[q];
 const active=()=>(conn||B.classList.contains('smart'))&&/^3x3/.test(S().pz)&&!S().pz.includes('BLD')&&hist[hi]!==GEN;
 let armed=true;
 function ready(){if(!(live&&!wrong.length&&k>=toks(text).length)){armed=true;return}
 if(armed&&$('#learn').hidden&&!$('dialog[open]')&&!S().pz.includes('BLD')&&!comp?.done){armed=false;autoInspect()}}
-function sync2(){const s=hist[hi]||'';if(s!==text){text=s;armed=true;k=part=0;wrong=[];live=false}
-if(solved()){k=part=0;wrong=[];live=true}
+function sync2(){const s=hist[hi]||'';if(s!==text){text=s;armed=true;k=part=0;wrong=[];live=true;dirty=!solved()}
+if(solved()){k=part=0;wrong=[];dirty=false}
 else if(facelets(st)===facelets(apply3(s))){k=toks(s).length;part=0;wrong=[];live=true}}
 function track(x){if(!live||k>=toks(text).length&&!wrong.length&&facelets(st)===facelets(apply3(text)))return;
 const want=info(toks(text)[k]||''),top=wrong.at(-1);
 if(!wrong.length&&want&&want.f===x.f){part=(part+x.t)%4;if(part===want.t){k++;part=0}}
 else if(top&&top[0]===x.f){top[1]=(top[1]+x.t)%4;if(!top[1])wrong.pop()}
-else wrong.push([x.f,x.t])}
+else if(!dirty)wrong.push([x.f,x.t])}
 function showTrack(){const el=$('#scr');if(!active()){el.textContent=hist[hi]||'';return}
 const m=toks(text),done=k>=m.length&&!wrong.length;
-el.innerHTML=m.map((v,i)=>{if(i<k)return`<span class="ok">${v}</span>`;if(i===k&&live&&!wrong.length){const w=info(v);return`<span class="now">${part?nm(w.f,(w.t-part+4)%4):v}</span>`}return`<span>${v}</span>`}).join(' ')+(done?'<div class="ok">Scrambled! Ready.</div>':wrong.length?`<div class="fix">Undo: ${wrong.slice().reverse().map(([f,q])=>nm(f,4-q)).join(' ')}</div>`:live?'':'<div class="fix">Solve the cube (or press Mark solved) to follow the scramble.</div>')}
+el.innerHTML=m.map((v,i)=>{if(i<k)return`<span class="ok">${v}</span>`;if(i===k&&live&&!wrong.length){const w=info(v);return`<span class="now">${part?nm(w.f,(w.t-part+4)%4):v}</span>`}return`<span>${v}</span>`}).join(' ')+(done?'<div class="ok">Scrambled! Ready.</div>':wrong.length?`<div class="fix">Undo: ${wrong.slice().reverse().map(([f,q])=>nm(f,4-q)).join(' ')}</div>`:dirty?'<div class="fix">Cube not solved: solve it (or press Mark solved) for an exact scramble.</div>':'')}
 const scramble3=()=>{if(active()){sync2()}showTrack()};
 function handle(e){if(conn&&!got){if(e.type==='DISCONNECT'){conn=null;return drop()}if(e.type!=='FACELETS'||!valid(e.facelets))return;got=true;clearTimeout(watch);msg('Connected to '+conn.deviceName);layout(true)}
 if(e.type==='MOVE'){const x=info(e.move);if(!x)return;if(active())cubeStart();const run=timerState()==='run';if(run){if(rec.t0!==t0)rec={t0,sc:facelets(st),mv:[]};rec.mv.push([e.move,Math.round(now()-t0)])}turnState(st,x);if(active()&&/idle|stopped/.test(timerState())){sync2();if(!solved())track(x);sync2();showTrack();ready()}moves=[...moves,e.move].slice(-12);$('#scmoves').textContent=moves.join(' ');paintCube();check();clearTimeout(sync);sync=setTimeout(()=>conn?.sendCubeCommand({type:'REQUEST_FACELETS'}),600)}
