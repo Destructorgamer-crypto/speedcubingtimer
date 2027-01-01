@@ -5520,4 +5520,11 @@ let drag=null;const box=$('#sc3');box.onpointerdown=e=>{box.setPointerCapture(e.
 box.onpointermove=e=>{if(!drag)return;ry+=(e.clientX-drag[0])/2;rx-=(e.clientY-drag[1])/2;drag=[e.clientX,e.clientY];look()};box.onpointerup=box.onpointercancel=()=>drag=null;
 window.smartCube={scr:scramble3,data,dress,layout,handle,state:()=>st};dress();look()})();
 </script>
+<script>
+/* keep the screen on while the app is visible */
+(()=>{let lock=null,asking=false;
+async function awake(){if(lock||asking||!navigator.wakeLock||document.visibilityState!=='visible')return;asking=true;
+try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}catch(e){}asking=false}
+document.addEventListener('visibilitychange',awake);for(const ev of['pointerup','keydown','focus'])addEventListener(ev,awake,true);awake()})();
+</script>
 </body></html>
